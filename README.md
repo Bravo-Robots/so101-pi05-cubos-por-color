@@ -1,0 +1,134 @@
+# SO-101: recoge el cubo del color que le pides
+
+Cuatro cubos de colores en la mesa y un panel con cuatro botones. Pulsas «azul» y el brazo **SO-101** busca el cubo azul, lo coge y lo deja en el recuadro azul. Mira por dos cámaras y decide los movimientos con **pi0.5**, un modelo de visión, lenguaje y acción, ejecutado con **LeRobot**.
+
+Se entrenó con 100 demostraciones hechas a mano con un segundo brazo. En el robot acertó **11 de 11** pruebas (azul 5, rojo 2, amarillo 2, verde 2), con el modelo en otro ordenador conectado por red. Con todo en el mismo ordenador, como aquí, aún no se ha medido.
+
+- Modelo: [`Panchesco4/pi05_so101_colores`](https://huggingface.co/Panchesco4/pi05_so101_colores)
+- Datos: [`Panchesco4/so101_colores`](https://huggingface.co/datasets/Panchesco4/so101_colores)
+
+> El modelo conoce esta mesa, este tapete, estos cubos y estas posiciones de cámara. En otro montaje puede fallar.
+
+## Usar
+
+**Conectar**
+1. Pon el tapete, los 4 cubos dentro del rectángulo central y el brazo plegado, en reposo.
+2. Enchufa la fuente del brazo y su USB.
+3. Enchufa las dos cámaras, **cada una en su puerto** (el de su pegatina).
+
+**Encender:** abre una terminal (`Ctrl+Alt+T`), pega esto y pulsa Enter:
+```
+cd ~/so101-pi05-cubos-por-color && bash iniciar.sh
+```
+Se abre el panel. Arriba salen el brazo y las dos cámaras: verde, conectado; rojo, falta enchufarlo. Cuando están los tres, sigue solo y carga el modelo, que tarda un minuto o dos. Con **«Listo»** ya puedes pedir un color.
+
+**Pedir colores**
+- Pulsa un botón o escríbelo: «coge el cubo azul».
+- El robot no avisa al terminar. Cuando deje el cubo, pide otro color o pulsa **Parar y volver a reposo**.
+- No cambies de color con un cubo en la pinza: vuelve a reposo y lo suelta por el camino.
+
+**Apagar:** pulsa **Cerrar**. El brazo vuelve a reposo y después se queda sin fuerza. Desenchufa al final.
+
+**Seguridad:** nadie dentro del alcance del brazo mientras esté encendido. **«Parar» no es una parada de emergencia**, porque el brazo se mueve para volver. Para cortar en seco, quita la corriente del brazo: se quedará sin fuerza y caerá. También cae si una cámara se suelta en marcha, porque sin imagen no puede volver a reposo.
+
+## Si algo falla
+
+| Qué ves | Qué hacer |
+|---|---|
+| Una cámara en rojo, pero está enchufada | Está en otro puerto. Cámbiala al suyo, o pulsa Cerrar, pasa `bash iniciar.sh conectar` y después `bash iniciar.sh` |
+| Una cámara se pone en rojo durante el uso | Se ha soltado el cable. **No metas la mano: el brazo puede caer.** Pulsa Cerrar, enchúfala y lanza otra vez `iniciar.sh` |
+| «El brazo no responde» | La fuente del brazo está apagada o suelta |
+| Va siempre al cubo equivocado | Las cámaras están cambiadas: pulsa Cerrar, pasa `bash iniciar.sh conectar` y después `bash iniciar.sh` |
+| Baja al lado del cubo | La cámara de arriba o el tapete se han movido, o la luz es muy distinta |
+| «Se ha parado por un error» | Aparta las manos y pulsa Cerrar. El motivo está en la terminal. Después vuelve a lanzar `iniciar.sh` |
+
+## Instalar
+
+Una sola vez y con internet. Después no hace falta conexión.
+
+**Hace falta:** Ubuntu 24.04, gráfica NVIDIA de 12 GB o más, unos 25 GB libres, un SO-101 y dos cámaras USB que den 640×480 a 30 fps en MJPG.
+
+Abre una terminal (`Ctrl+Alt+T`) y pega los bloques **de uno en uno**, esperando a que acabe cada uno. Los que empiezan por `sudo` piden la contraseña del ordenador, que no se ve mientras la escribes.
+
+**1. Preparar Ubuntu**
+
+Comprueba la gráfica. Tiene que salir una tabla con su nombre:
+```
+nvidia-smi
+```
+Si no sale, instala el driver con `sudo ubuntu-drivers install`, reinicia y vuelve a probar.
+
+Instala git y da permiso para usar el brazo:
+```
+sudo apt install -y git wget && sudo usermod -aG dialout $USER
+```
+**Reinicia el ordenador** para que valga el permiso.
+
+**2. LeRobot**
+
+Instala Miniforge (sáltatelo si ya existe la carpeta `~/miniforge3`):
+```
+wget -O /tmp/miniforge.sh https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh && bash /tmp/miniforge.sh -b -p ~/miniforge3
+```
+Instala LeRobot (sáltatelo si ya tienes un entorno `lerobot` con la versión 0.7.0):
+```
+source ~/miniforge3/etc/profile.d/conda.sh && conda create -y -n lerobot python=3.12 && conda activate lerobot && pip install 'lerobot[pi,feetech,dataset]==0.7.0'
+```
+No lo actualices: el panel lee los mensajes de la 0.7.0.
+
+**3. Este repositorio, el modelo y el tokenizer**
+
+Descarga el repositorio y entra en su carpeta:
+```
+cd ~ && git clone https://github.com/Bravo-Robots/so101-pi05-cubos-por-color && cd so101-pi05-cubos-por-color
+```
+Descarga el modelo (9,4 GB, sin cuenta):
+```
+source ~/miniforge3/etc/profile.d/conda.sh && conda activate lerobot && hf download Panchesco4/pi05_so101_colores --local-dir modelo
+```
+El tokenizer convierte la frase en números. Es de Google y pide aceptar su licencia en [su página](https://huggingface.co/google/paligemma-3b-pt-224) con una cuenta de Hugging Face. Si ya lo tienes en otro equipo, copia su carpeta `tokenizer` dentro de esta y sáltate los tres bloques siguientes.
+
+Entra con tu cuenta (te pedirá un token):
+```
+hf auth login
+```
+Descárgalo:
+```
+hf download google/paligemma-3b-pt-224 tokenizer.json tokenizer_config.json special_tokens_map.json tokenizer.model --local-dir tokenizer
+```
+Sal de tu cuenta:
+```
+hf auth logout
+```
+En los dos casos, dile al modelo dónde está:
+```
+sed -i "s#google/paligemma-3b-pt-224#$PWD/tokenizer#" modelo/*.json
+```
+No muevas la carpeta después de este paso.
+
+**4. Las cámaras.** Enchúfalas directas al ordenador, sin hub: compartiendo uno han dado imágenes negras o a franjas. Son idénticas y el ordenador solo las distingue por el puerto. Este asistente te pide enchufarlas una a una y lo guarda en `ajustes.env`:
+```
+cd ~/so101-pi05-cubos-por-color && bash iniciar.sh conectar
+```
+Pon una pegatina en cada puerto. Repítelo solo si las cambias de sitio.
+
+Con todo instalado, sigue en [Usar](#usar).
+
+### Con otro brazo
+`calibracion/seguidor.json` es de un brazo concreto. Para usar otro, desde la carpeta del repositorio:
+1. Mira su ruta con `ls /dev/serial/by-id/` y ponla en `BRAZO`, al principio de `iniciar.sh`.
+2. Calíbralo. Si pregunta si quieres usar la calibración que ya hay, **escribe `c` y pulsa Enter**: con Enter a secas le grabaría la del brazo anterior.
+```
+source ~/miniforge3/etc/profile.d/conda.sh && conda activate lerobot && lerobot-calibrate --robot.type=so101_follower --robot.port=/dev/serial/by-id/<TU_BRAZO> --robot.id=seguidor --robot.calibration_dir=calibracion
+```
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `iniciar.sh` | Comprueba las conexiones, carga el modelo y abre el panel. Los ajustes están al principio |
+| `panel.py` | El panel. `python3 panel.py --probar` comprueba su lógica sin robot |
+| `calibracion/` | Calibración del brazo |
+
+## Licencias
+El modelo deriva de pi0.5 (Physical Intelligence) y de Gemma: se usa bajo los [términos de Gemma](https://ai.google.dev/gemma/terms). LeRobot es de Hugging Face (Apache 2.0).
