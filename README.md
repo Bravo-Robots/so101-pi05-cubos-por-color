@@ -1,4 +1,4 @@
-# El robot que coge el cubo del color que le pides
+# Cubos por color con SO-101 y pi0.5
 
 Hay cuatro cubos de colores en la mesa. Pulsas «verde» en la pantalla y el brazo busca el cubo verde, lo coge y lo deja en su recuadro. Nadie ha programado esos movimientos: **los aprendió copiando 100 demostraciones hechas a mano**.
 
