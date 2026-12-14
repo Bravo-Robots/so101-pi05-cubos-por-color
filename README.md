@@ -117,11 +117,17 @@ nvidia-smi
 ```
 Si no sale, pega `sudo ubuntu-drivers install`, reinicia y vuelve a probar.
 
-**2. Prepara Ubuntu.** Pide la contraseña del ordenador, que no se ve mientras la escribes:
+**2. Prepara Ubuntu.** Son dos líneas, y solo se hacen una vez en cada ordenador. Piden la contraseña del ordenador, que no se ve mientras la escribes.
+
+Instala `git` y `wget`, dos programas que se usan para descargar lo demás:
 ```
-sudo apt install -y git wget && sudo usermod -aG dialout $USER
+sudo apt install -y git wget
 ```
-**Reinicia el ordenador** y abre otra vez la terminal. Sin reiniciar no tendrás permiso para mover el brazo.
+Da permiso a tu usuario para usar el brazo. Sin él, Ubuntu no deja que el programa le hable por el USB:
+```
+sudo usermod -aG dialout $USER
+```
+**Reinicia el ordenador** para que el permiso empiece a valer, y abre otra vez la terminal.
 
 **3. Descarga este proyecto:**
 ```
