@@ -97,7 +97,7 @@ Nadie dentro del alcance del brazo mientras esté encendido. **«Parar» no es u
 
 | Pieza | Detalle |
 |---|---|
-| Brazo SO-101 | El de este proyecto, con su fuente y su cable USB. Con otro brazo, el modelo puede fallar |
+| Brazo SO-101 | El de este proyecto, con su fuente y su cable USB. Con otro SO-101 no arranca sin [cambiar dos cosas](#otro-brazo) |
 | 2 cámaras USB | Una montada en la pinza y otra en un soporte, mirando la mesa desde arriba. Vale casi cualquiera (640×480 a 30 fotogramas por segundo, en MJPG) |
 | Tapete y 4 cubos | Los de las fotos: un cubo rojo, uno azul, uno verde y uno amarillo, y un recuadro de cada color en el tapete |
 | Ordenador | Ubuntu 24.04 y tarjeta gráfica NVIDIA con 12 GB de memoria o más. Los 12 GB son un cálculo: aún no se ha probado |
@@ -169,7 +169,13 @@ Solo si sale «La calibración del brazo no es la de este proyecto», pulsa Cerr
 cd ~/so101-pi05-cubos-por-color && bash iniciar.sh calibrar
 ```
 
-> Vale solo para el brazo de este proyecto. Otro SO-101 necesita la suya: se hace con la [guía de LeRobot](https://huggingface.co/docs/lerobot/so101).
+### Otro brazo
+
+El programa está preparado para un brazo concreto. Para usar otro SO-101 hay que cambiar:
+1. **Su dirección USB:** la línea `BRAZO=` al principio de `iniciar.sh`. Con el brazo enchufado, `ls /dev/serial/by-id/*` te la dice.
+2. **Su calibración:** se hace con la [guía de LeRobot](https://huggingface.co/docs/lerobot/so101) y se guarda como `calibracion/seguidor.json`.
+
+Aun así, el modelo aprendió con el brazo original y puede fallar más.
 
 ## Archivos
 
