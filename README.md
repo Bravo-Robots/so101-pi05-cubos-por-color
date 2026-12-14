@@ -138,15 +138,41 @@ No muevas la carpeta después de este paso.
 
 **4. Las cámaras.** Las dos son iguales y el ordenador solo las distingue por el puerto, así que hay que decirle una vez cuál es cuál. Está explicado en [Enchufar los cables](#2-enchufar-los-cables).
 
+**5. La calibración.** Con el brazo de este proyecto **no hay que hacer nada**: ya va en `calibracion/seguidor.json`, y `iniciar.sh` comprueba que coincide. Si avisa de que no coincide, o usas otro brazo, mira [Calibración](#calibración).
+
 Con todo instalado, sigue en [Usar](#usar).
 
-### Con otro brazo
-`calibracion/seguidor.json` es de un brazo concreto. Para usar otro, desde la carpeta del repositorio:
-1. Mira su ruta con `ls /dev/serial/by-id/` y ponla en `BRAZO`, al principio de `iniciar.sh`.
-2. Calíbralo. Si pregunta si quieres usar la calibración que ya hay, **escribe `c` y pulsa Enter**: con Enter a secas le grabaría la del brazo anterior.
+## Calibración
+
+La calibración le dice a LeRobot dónde está el centro y hasta dónde llega cada articulación. Se guarda en dos sitios, los motores y `calibracion/seguidor.json`, y tienen que coincidir. **No recalibres este brazo si funciona**: el modelo aprendió con esta calibración y con otra puede fallar al coger.
+
+Cierra el panel antes de empezar. Durante la calibración los motores se quedan sin fuerza: **sujeta el brazo**.
+
+### Es el brazo de siempre, pero avisa de que no coincide
+
+Alguien ha cambiado la calibración de los motores. Esto les devuelve la del archivo:
 ```
-source ~/miniforge3/etc/profile.d/conda.sh && conda activate lerobot && lerobot-calibrate --robot.type=so101_follower --robot.port=/dev/serial/by-id/<TU_BRAZO> --robot.id=seguidor --robot.calibration_dir=calibracion
+source ~/miniforge3/etc/profile.d/conda.sh && conda activate lerobot && cd ~/so101-pi05-cubos-por-color && lerobot-calibrate --robot.type=so101_follower --robot.id=seguidor --robot.calibration_dir=calibracion --robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B3E090058-if00
 ```
+Cuando pregunte `Press ENTER to use provided calibration file…`, pulsa **Enter** sin escribir nada.
+
+### Es otro brazo
+
+1. Enchufa solo ese brazo y mira su nombre:
+```
+ls /dev/serial/by-id/
+```
+2. Abre `iniciar.sh` y pon ese nombre en la línea `BRAZO=/dev/serial/by-id/…`, al principio.
+3. Lanza la calibración con ese mismo nombre al final, en lugar de `<TU_BRAZO>`:
+```
+source ~/miniforge3/etc/profile.d/conda.sh && conda activate lerobot && cd ~/so101-pi05-cubos-por-color && lerobot-calibrate --robot.type=so101_follower --robot.id=seguidor --robot.calibration_dir=calibracion --robot.port=/dev/serial/by-id/<TU_BRAZO>
+```
+4. Cuando pregunte `Press ENTER to use provided calibration file…`, **escribe `c` y pulsa Enter**. Con Enter a secas le grabaría la calibración del brazo anterior.
+5. Coloca a mano todas las articulaciones en el centro de su recorrido, como en el dibujo que sale en la terminal, y pulsa Enter.
+6. Mueve a mano cada articulación, de una en una, de un tope al otro: base, hombro, codo, muñeca arriba y abajo, y pinza. El giro de la muñeca no hace falta. Pulsa Enter al terminar.
+7. Lanza `bash iniciar.sh` para comprobar que ya no avisa.
+
+El modelo se entrenó con un solo brazo: con otro, aunque esté bien calibrado, puede acertar menos.
 
 ## Archivos
 

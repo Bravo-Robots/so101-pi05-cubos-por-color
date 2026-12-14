@@ -55,7 +55,7 @@ try:   # el USB se ve aunque el brazo no tenga corriente: hay que preguntar a lo
 except Exception as e:
     print(e, file=sys.stderr); sys.exit(print("✗ El brazo no responde. Revisa que su fuente esté enchufada y encendida.") or 1)
 if not calibrado:   # sin esto LeRobot preguntaría por la terminal y el panel se quedaría esperando
-    sys.exit(print("✗ La calibración del brazo no coincide con calibracion/seguidor.json. Mira «Con otro brazo» en el README.") or 1)
+    sys.exit(print("✗ La calibración del brazo no coincide con calibracion/seguidor.json. Mira «Calibración» en el README.") or 1)
 PY
 
 camara() { echo "{type: opencv, index_or_path: $(readlink -f "$1"), width: 640, height: 480, fps: 30, fourcc: MJPG}"; }
