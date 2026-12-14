@@ -24,7 +24,7 @@ conectar() {
   buscar "DE LA PINZA"; PINZA=$CAMARA
   buscar "DE ARRIBA"; ARRIBA=$CAMARA
   printf 'PINZA=%q\nARRIBA=%q\n' "$PINZA" "$ARRIBA" > ajustes.env
-  echo "✓ Guardado. Deja cada cámara siempre en ese puerto (ponle una pegatina)."
+  echo "✓ Guardado. Deja cada cámara siempre en ese puerto (ponles pegatinas: PINZA y ARRIBA)."
 }
 if [ "$1" = conectar ]; then conectar; exit; fi
 [ -f ajustes.env ] || conectar

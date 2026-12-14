@@ -11,25 +11,55 @@ Se entrenó con 100 demostraciones hechas a mano con un segundo brazo. En el rob
 
 ## Usar
 
-**Conectar**
-1. Pon el tapete, los 4 cubos dentro del rectángulo central y el brazo plegado, en reposo.
-2. Enchufa la fuente del brazo y su USB.
-3. Enchufa las dos cámaras, **cada una en su puerto** (el de su pegatina).
+### 1. Preparar la mesa
 
-**Encender:** abre una terminal (`Ctrl+Alt+T`), pega esto y pulsa Enter:
+1. Pon el tapete con el **triángulo blanco** del lado del brazo y el **icono de la cámara** del lado del soporte de la cámara de arriba.
+2. Pon los 4 cubos dentro del **rectángulo blanco del centro**, separados entre sí. Da igual el orden.
+3. Deja el brazo plegado, en reposo, y con la pinza vacía.
+
+Así tiene que verse desde cada cámara:
+
+| Cámara de arriba | Cámara de la pinza |
+|---|---|
+| ![El tapete entero, con los cuatro cubos en el rectángulo central](imagenes/camara_arriba.jpg) | ![Las dos puntas naranjas de la pinza y el triángulo blanco del tapete](imagenes/camara_pinza.jpg) |
+| Está en el soporte y ve el tapete entero | Va montada en el brazo y ve las puntas de la pinza |
+
+### 2. Enchufar los cables
+
+| Cable | Dónde va |
+|---|---|
+| Fuente del brazo | Del brazo a un enchufe de la pared |
+| USB del brazo | A cualquier USB del ordenador |
+| USB de la cámara de la pinza | Al USB del ordenador con la pegatina **PINZA** |
+| USB de la cámara de arriba | Al USB del ordenador con la pegatina **ARRIBA** |
+
+**¿No hay pegatinas, o es la primera vez en este ordenador?** Enchufa cada cámara en el USB que quieras, directa y sin hub, y pega esto en una terminal (`Ctrl+Alt+T`). Te va diciendo qué cámara desenchufar y enchufar, y se queda con el puerto de cada una:
+```
+cd ~/so101-pi05-cubos-por-color && bash iniciar.sh conectar
+```
+Después pon las pegatinas. Solo se repite si cambias una cámara de puerto.
+
+### 3. Encender
+
+Abre una terminal (`Ctrl+Alt+T`), pega esto y pulsa Enter:
 ```
 cd ~/so101-pi05-cubos-por-color && bash iniciar.sh
 ```
 Se abre el panel. Arriba salen el brazo y las dos cámaras: verde, conectado; rojo, falta enchufarlo. Cuando están los tres, sigue solo y carga el modelo, que tarda un minuto o dos. Con **«Listo»** ya puedes pedir un color.
 
-**Pedir colores**
+### 4. Pedir colores
+
 - Pulsa un botón o escríbelo: «coge el cubo azul».
 - El robot no avisa al terminar. Cuando deje el cubo, pide otro color o pulsa **Parar y volver a reposo**.
 - No cambies de color con un cubo en la pinza: vuelve a reposo y lo suelta por el camino.
 
-**Apagar:** pulsa **Cerrar**. El brazo vuelve a reposo y después se queda sin fuerza. Desenchufa al final.
+### 5. Apagar
 
-**Seguridad:** nadie dentro del alcance del brazo mientras esté encendido. **«Parar» no es una parada de emergencia**, porque el brazo se mueve para volver. Para cortar en seco, quita la corriente del brazo: se quedará sin fuerza y caerá. También cae si una cámara se suelta en marcha, porque sin imagen no puede volver a reposo.
+Pulsa **Cerrar**. El brazo vuelve a reposo y después se queda sin fuerza. Desenchufa al final.
+
+### Seguridad
+
+Nadie dentro del alcance del brazo mientras esté encendido. **«Parar» no es una parada de emergencia**, porque el brazo se mueve para volver. Para cortar en seco, quita la corriente del brazo: se quedará sin fuerza y caerá. También cae si una cámara se suelta en marcha, porque sin imagen no puede volver a reposo.
 
 ## Si algo falla
 
@@ -106,11 +136,7 @@ sed -i "s#google/paligemma-3b-pt-224#$PWD/tokenizer#" modelo/*.json
 ```
 No muevas la carpeta después de este paso.
 
-**4. Las cámaras.** Enchúfalas directas al ordenador, sin hub: compartiendo uno han dado imágenes negras o a franjas. Son idénticas y el ordenador solo las distingue por el puerto. Este asistente te pide enchufarlas una a una y lo guarda en `ajustes.env`:
-```
-cd ~/so101-pi05-cubos-por-color && bash iniciar.sh conectar
-```
-Pon una pegatina en cada puerto. Repítelo solo si las cambias de sitio.
+**4. Las cámaras.** Las dos son iguales y el ordenador solo las distingue por el puerto, así que hay que decirle una vez cuál es cuál. Está explicado en [Enchufar los cables](#2-enchufar-los-cables).
 
 Con todo instalado, sigue en [Usar](#usar).
 
@@ -129,6 +155,7 @@ source ~/miniforge3/etc/profile.d/conda.sh && conda activate lerobot && lerobot-
 | `iniciar.sh` | Comprueba las conexiones, carga el modelo y abre el panel. Los ajustes están al principio |
 | `panel.py` | El panel. `python3 panel.py --probar` comprueba su lógica sin robot |
 | `calibracion/` | Calibración del brazo |
+| `imagenes/` | Las fotos de este README |
 
 ## Licencias
 El modelo deriva de pi0.5 (Physical Intelligence) y de Gemma: se usa bajo los [términos de Gemma](https://ai.google.dev/gemma/terms). LeRobot es de Hugging Face (Apache 2.0).
