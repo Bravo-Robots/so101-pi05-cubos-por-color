@@ -135,11 +135,21 @@ cd ~ && git clone https://github.com/Bravo-Robots/so101-pi05-cubos-por-color
 
 > ¿Alguien te ha pasado la carpeta `tokenizer` de otro ordenador? Cópiala dentro de `so101-pi05-cubos-por-color` y sáltate este paso.
 
-**5. Instala todo lo demás:**
+**5. Lanza el instalador.** Este proyecto trae uno que hace el resto solo:
 ```
 cd ~/so101-pi05-cubos-por-color && bash instalar.sh
 ```
-Descarga unos 16 GB, así que tarda un buen rato según tu conexión, y a ratos no enseña nada. Al final te pide la clave: pégala con `Ctrl+Mayús+V` y pulsa Enter. No se ve al pegarla, es normal. Si algo se corta, vuelve a lanzarlo y se salta lo que ya esté.
+Se encarga de tres cosas, y se salta las que ya tengas:
+
+| Qué instala | De dónde sale |
+|---|---|
+| LeRobot 0.7.0, el programa que mueve el brazo | Su página oficial de descargas (PyPI) |
+| El modelo pi0.5 ya entrenado, 9,4 GB | [Hugging Face](https://huggingface.co/Panchesco4/pi05_so101_colores) |
+| El tokenizer de Google | Hugging Face, con la clave del paso 4 |
+
+Las grabaciones con las que se entrenó no se descargan, porque no hacen falta para usar el robot.
+
+En total son unos 16 GB, así que tarda un buen rato según tu conexión, y a ratos no enseña nada. Al final te pide la clave: pégala con `Ctrl+Mayús+V` y pulsa Enter. No se ve al pegarla, es normal. Si algo se corta, vuelve a lanzarlo y se salta lo que ya esté.
 
 Cuando salga **«Todo instalado»**, sigue en [Usar](#usar).
 
@@ -158,7 +168,7 @@ cd ~/so101-pi05-cubos-por-color && bash iniciar.sh calibrar
 
 | Archivo | Qué hace |
 |---|---|
-| `instalar.sh` | Instala y descarga lo necesario. Solo la primera vez |
+| `instalar.sh` | El instalador: LeRobot, el modelo y el tokenizer. Solo la primera vez |
 | `iniciar.sh` | Comprueba las conexiones, carga el modelo y abre el panel |
 | `panel.py` | El panel con los botones de colores |
 | `calibracion/` | La calibración del brazo |
