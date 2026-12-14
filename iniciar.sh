@@ -31,11 +31,11 @@ if [ "$1" = conectar ]; then conectar; exit; fi
 [ -f ajustes.env ] || conectar
 source ajustes.env
 
-[ -f modelo/model.safetensors ] || falta "Falta el modelo. Lanza: bash instalar.sh"
-[ -f tokenizer/tokenizer.json ] || falta "Falta el tokenizer. Lanza: bash instalar.sh"
+[ -f modelo/model.safetensors ] || falta "Falta el modelo. Lanza: bash instalar.sh modelo"
+[ -f tokenizer/tokenizer.json ] || falta "Falta el tokenizer. Lanza: bash instalar.sh tokenizer"
 sed -Ei "s#\"(google/paligemma-3b-pt-224|/[^\"]*/tokenizer)\"#\"$PWD/tokenizer\"#" modelo/*.json   # el modelo guarda la ruta completa: se pone la de esta carpeta
 id -nG | grep -qw dialout || falta "Sin permiso para usar el brazo: sudo usermod -aG dialout \$USER, y reinicia."
-source ~/miniforge3/etc/profile.d/conda.sh && conda activate lerobot || falta "Falta LeRobot. Lanza: bash instalar.sh"
+source ~/miniforge3/etc/profile.d/conda.sh && conda activate cubos || falta "Falta LeRobot. Lanza: bash instalar.sh lerobot"
 
 if [ "$1" = calibrar ]; then   # vuelve a grabar en los motores la calibración del repositorio
   [ -e "$BRAZO" ] && [ -f calibracion/seguidor.json ] || falta "No veo el brazo, o falta calibracion/seguidor.json."
