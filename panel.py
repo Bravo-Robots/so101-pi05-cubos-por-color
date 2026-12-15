@@ -138,7 +138,7 @@ form,.f{display:flex;gap:10px;margin-top:12px}input{flex:1;min-width:0;font:inhe
 <div class="f"><button id="parar">Parar y volver a reposo</button><button id="cerrar">Cerrar</button></div>
 <script>
 const $=i=>document.getElementById(i),N={red:"rojo",blue:"azul",green:"verde",yellow:"amarillo"};let aviso="",hasta=0,ult={};
-const E={esperando:["Falta conectar algo","Enchufa lo que sale en rojo y sigo solo"],conectando:["Conectando…","Cargando el modelo. Tarda un minuto o dos"],listo:["Listo","Elige un color o escríbelo"],volviendo:["Volviendo a reposo",""],
+const E={esperando:["Falta conectar algo","Enchufa lo que sale en rojo y sigo solo"],conectando:["Conectando…","Cargando el modelo. Tarda un minuto o dos"],listo:["Listo","Elige un color, escríbelo o dilo"],volviendo:["Volviendo a reposo",""],
  error:["Se ha parado por un error","Aparta las manos, pulsa Cerrar (el brazo puede caer) y vuelve a lanzar iniciar.sh"],cerrado:["Cerrado","Ya puedes cerrar esta ventana"]};
 async function post(r,d={}){const x=await(await fetch(r,{method:"POST",body:d instanceof Blob?d:JSON.stringify(d)})).json();aviso=x.error||(x.oido?"He oído: «"+x.oido+"»":"");hasta=Date.now()+4000;ver()}
 let oye=null;  // graba hasta 1 s de silencio después de hablar (máx. 8 s) y manda el audio en PCM de 16 bits

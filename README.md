@@ -62,7 +62,7 @@ cd ~/so101-pi05-cubos-por-color && bash iniciar.sh
 ```
 Se abre el panel en el navegador. Arriba salen el brazo y las dos cámaras: en verde, conectado; en rojo, falta enchufarlo. Cuando están los tres, sigue solo y tarda un minuto o dos en prepararse. Con **«Listo»** ya puedes pedir un color:
 
-![El panel: estado, conexiones, cuatro botones de color, cuadro para escribir, parar y cerrar](imagenes/panel.png)
+![El panel: estado, conexiones, cuatro botones de color, botón para hablar, cuadro para escribir, parar y cerrar](imagenes/panel.png)
 
 Deja la terminal abierta mientras uses el robot.
 
