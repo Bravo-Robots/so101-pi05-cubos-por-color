@@ -69,6 +69,8 @@ Deja la terminal abierta mientras uses el robot.
 ### 4. Pedir colores
 
 - Pulsa un botón o escríbelo: «coge el cubo azul».
+- **Varios seguidos:** escribe «rojo, azul y verde» y los hace en ese orden. No hay tiempo límite: si falla, puede reintentar. Cuando ve por el brazo que ha dejado un cubo y ha vuelto, pasa por reposo y va a por el siguiente. Con el último hace como con un solo color. **Parar** anula lo que quedaba, y una orden nueva sustituye a la secuencia.
+- Si con un cubo ya dejado se queda quieto y no pasa al siguiente, no ha visto el final: pulsa **Parar** y pide los que faltan.
 - El panel no avisa al terminar: lo ves tú, cuando el cubo está en su recuadro y el brazo se ha retirado. Entonces pide otro color o pulsa **Parar y volver a reposo**.
 - No cambies de color con un cubo en la pinza: vuelve a reposo y lo suelta por el camino.
 

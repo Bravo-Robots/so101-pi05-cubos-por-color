@@ -1,6 +1,7 @@
 """Panel de órdenes: eliges o escribes un color y el robot lleva ese cubo a su recuadro, sin relanzar el programa.
 Se abre con:  bash iniciar.sh     (http://127.0.0.1:8770, solo desde este equipo)
 Lanza lerobot-rollout --interactive=true (modelo y brazo siempre conectados) y le escribe las órdenes. Autoprueba: --probar
+Secuencias («rojo, azul y verde»): pasa al siguiente cubo cuando ve, por el brazo, que ha dejado el anterior.
 """
 import json, os, re, signal, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,12 +9,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 URL = "http://127.0.0.1:8770"
 PIEZAS = {"BRAZO": "Brazo", "PINZA": "Cámara de la pinza", "ARRIBA": "Cámara de arriba"}   # su ruta llega en la variable de entorno
 COLORES = {"red": "rojo|roja|red", "blue": "azul|blue", "green": "verde|green", "yellow": "amarillo|amarilla|yellow"}
+# Fin de un cubo, sacado de las 100 demos (posiciones calibradas de hombro, codo y pinza; acierta en 94, las otras 6 se cortaron
+# antes de volver): se aleja de reposo, agarra (pinza entre 5 y 17) 1 s seguido y vuelve cerca de reposo con la pinza cerrada.
+LEJOS, CERCA, AGARRE, CERRADA = 20, 16, (5, 17), 8
 
 
-def color_de(texto):
-    """El único color que nombra el texto; None si no hay ninguno o hay varios. El modelo recibe siempre la frase con la que entrenó."""
-    c = [k for k, p in COLORES.items() if re.search(rf"\b({p})\b", texto.lower())]
-    return c[0] if len(c) == 1 else None
+def colores_de(texto):
+    """Los colores que nombra el texto, en el orden en que salen. El modelo recibe siempre la frase con la que entrenó."""
+    t = texto.lower()
+    return [k for _, k in sorted((m.start(), k) for k, p in COLORES.items() for m in re.finditer(rf"\b({p})\b", t))]
 
 
 def conexiones():
@@ -24,49 +28,72 @@ class Panel:
     """Estados: esperando (falta enchufar algo) → conectando → listo (en reposo) ⇄ marcha → volviendo → listo · error · cerrado"""
 
     def __init__(self, escribir):
-        self.escribir, self.estado, self.color, self.pendiente, self.motivo, self.lock = escribir, "esperando", None, None, "", threading.Lock()
+        self.escribir, self.estado, self.color, self.pendiente, self.motivo, self.lock = escribir, "esperando", None, [], "", threading.Lock()
 
-    def _arrancar(self, c):
-        self.estado, self.color, self.pendiente = "marcha", c, None
+    def _arrancar(self):
+        c = self.pendiente.pop(0)
+        self.estado, self.color, self.inicio, self.lejos, self.agarrado, self.desde = "marcha", c, None, False, False, None
         self.escribir(f"/subtask Pick up the {c} cube and place it in the {c} square\n/start\n")
+
+    def brazo(self, hombro, codo, pinza, t):
+        """Una lectura del brazo (t en segundos). Si ya ha dejado el cubo y hay más en la secuencia, vuelve a reposo y sigue."""
+        with self.lock:
+            if self.estado != "marcha" or not self.pendiente:   # un solo color: sigue como siempre, hasta que el usuario quiera
+                return
+            self.inicio = self.inicio or (hombro, codo)   # la primera lectura tras /start es la pose de reposo
+            d = max(abs(hombro - self.inicio[0]), abs(codo - self.inicio[1]))
+            self.lejos |= d > LEJOS
+            sigue, dura = ((d < CERCA and pinza < CERRADA), 0.2) if self.agarrado else ((self.lejos and AGARRE[0] < pinza < AGARRE[1]), 1.0)
+            if not sigue:
+                self.desde = None
+            elif self.desde is None:
+                self.desde = t
+            elif t - self.desde >= dura:
+                if self.agarrado:
+                    self._volver()
+                self.agarrado, self.desde = True, None
 
     def _volver(self):   # a reposo: de ahí salen todas las grabaciones con las que aprendió
         self.estado = "volviendo"
         self.escribir("/reset\n")
 
-    def orden(self, c):
+    def orden(self, colores):
+        """Uno o varios colores; una orden nueva sustituye a lo que quedaba pendiente."""
         with self.lock:
+            if self.estado not in ("listo", "marcha", "volviendo"):
+                return
+            self.pendiente = list(colores)
             if self.estado == "listo":
-                self._arrancar(c)
-            elif self.estado in ("marcha", "volviendo"):
-                self.pendiente = c
-                if self.estado == "marcha":
-                    self._volver()
+                self._arrancar()
+            elif self.estado == "marcha":
+                self._volver()
 
     def parar(self):
         with self.lock:
-            self.pendiente = None
+            self.pendiente = []
             if self.estado == "marcha":
                 self._volver()
 
     def cerrar(self):
         with self.lock:
-            self.pendiente = None
+            self.pendiente = []
             if self.estado == "esperando":
                 self.estado = "cerrado"
             self.escribir("/stop\n")
 
     def linea(self, t):
-        """Lo que dice lerobot-rollout por su salida (rollout/interactive.py, LeRobot 0.7.0)."""
+        """Lo que dice lerobot-rollout por su salida (rollout/interactive.py, LeRobot 0.7.0), más las líneas ESTADO de rollout()."""
+        if t.startswith("ESTADO "):
+            return self.brazo(*map(float, t.split()[1:4]), time.monotonic())
         with self.lock:
             if t.startswith("Interactive rollout session"):
                 self.estado = "listo"
             elif t.startswith("Robot reset"):
                 self.estado, self.color = "listo", None
                 if self.pendiente:
-                    self._arrancar(self.pendiente)
+                    self._arrancar()
             elif t.startswith(("Reset FAILED", "Robot paused", "Inference engine failed", "Rollout strategy failed")):
-                self.estado, self.pendiente = "error", None
+                self.estado, self.pendiente = "error", []
             elif t.startswith("✗"):   # comprobaciones de iniciar.sh
                 self.estado, self.motivo = "error", t[1:].strip()
 
@@ -86,7 +113,7 @@ form,.f{display:flex;gap:10px;margin-top:12px}input{flex:1;min-width:0;font:inhe
 #parar{flex:1;background:#e6e8ec;color:#0f1115;font-size:22px}
 </style><div id="estado" role="status"></div><div id="con"></div>
 <div class="c"><button id="red">Rojo</button><button id="blue">Azul</button><button id="green">Verde</button><button id="yellow">Amarillo</button></div>
-<form id="f"><input id="t" aria-label="Orden escrita" placeholder="O escríbelo: coge el cubo azul" autocomplete="off"><button>Enviar</button></form>
+<form id="f"><input id="t" aria-label="Orden escrita" placeholder="O escríbelo: azul, o rojo, azul y verde" autocomplete="off"><button>Enviar</button></form>
 <div class="f"><button id="parar">Parar y volver a reposo</button><button id="cerrar">Cerrar</button></div>
 <script>
 const $=i=>document.getElementById(i),N={red:"rojo",blue:"azul",green:"verde",yellow:"amarillo"};let aviso="",hasta=0,ult={};
@@ -95,11 +122,11 @@ const E={esperando:["Falta conectar algo","Enchufa lo que sale en rojo y sigo so
 async function post(r,d={}){const x=await(await fetch(r,{method:"POST",body:JSON.stringify(d)})).json();aviso=x.error||"";hasta=Date.now()+4000;ver()}
 async function ver(){let s;try{s=await(await fetch("/estado")).json()}catch{s=ult.estado=="error"?ult:{estado:"cerrado"}}ult=s;
  let [a,b]=s.estado=="marcha"?["Voy a por el "+N[s.color],"Cuando lo deje, elige otro color o pulsa Parar"]:E[s.estado];
- if(s.estado=="error"&&s.motivo)b=s.motivo;if(s.pendiente)b="Después, el "+N[s.pendiente];if(Date.now()<hasta&&aviso)b=aviso;
+ if(s.estado=="error"&&s.motivo)b=s.motivo;if(s.pendiente?.length)b="Después: "+s.pendiente.map(c=>N[c]).join(", ");if(Date.now()<hasta&&aviso)b=aviso;
  $("estado").replaceChildren(a,Object.assign(document.createElement("small"),{textContent:b}));
  if(s.conexiones)$("con").replaceChildren(...Object.entries(s.conexiones).map(([n,v])=>Object.assign(document.createElement("span"),{className:v?"si":"no",textContent:(v?"✓ ":"✗ ")+n+(v?"":": sin conexión")})));
  const ok=["listo","marcha","volviendo"].includes(s.estado);
- for(const c in N){$(c).disabled=!ok;$(c).classList.toggle("on",(s.pendiente||s.color)==c)}
+ for(const c in N){$(c).disabled=!ok;$(c).classList.toggle("on",(s.pendiente?.[0]||s.color)==c)}
  $("parar").disabled=!ok||s.estado=="listo"}
 for(const c in N)$(c).onclick=()=>post("/orden",{texto:c});
 $("f").onsubmit=e=>{e.preventDefault();post("/orden",{texto:$("t").value});$("t").value=""};
@@ -128,9 +155,9 @@ class H(BaseHTTPRequestHandler):
             return self.responder(403, "{}")
         d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if self.path == "/orden":
-            c = color_de(str(d.get("texto", "")))
+            c = colores_de(str(d.get("texto", "")))
             if not c:
-                return self.responder(400, json.dumps({"error": "Dime un solo color: rojo, azul, verde o amarillo"}))
+                return self.responder(400, json.dumps({"error": "Dime uno o varios colores: rojo, azul, verde o amarillo"}))
             self.panel.orden(c)
         elif self.path == "/parar":
             self.panel.parar()
@@ -140,16 +167,32 @@ class H(BaseHTTPRequestHandler):
 
 
 def probar():
-    assert color_de("Coge el cubo AZUL") == "blue" and color_de("grab the red one") == "red" and color_de("la amarilla") == "yellow"
-    assert color_de("pon el azul en el rojo") is None and color_de("coge eso") is None and color_de("enredado") is None
+    assert colores_de("Coge el cubo AZUL") == ["blue"] and colores_de("grab the red one") == ["red"] and colores_de("la amarilla") == ["yellow"]
+    assert colores_de("rojo, azul y verde") == ["red", "blue", "green"] and colores_de("Verde y luego ROJO") == ["green", "red"]
+    assert colores_de("coge eso") == [] and colores_de("enredado") == []
     s = []; p = Panel(s.append)
-    p.orden("red"); assert not s                                             # conectando: no se mueve
-    p.linea("Interactive rollout session — x"); p.orden("red"); assert "red cube" in s[-1] and s[-1].endswith("/start\n")
-    p.orden("blue"); assert s[-1] == "/reset\n"                              # otro color en marcha: primero a reposo
-    p.orden("green"); assert len(s) == 2                                     # cambia de idea mientras vuelve: vale la última
-    p.linea("Robot reset — x"); assert "green cube" in s[-1] and len(s) == 3
-    p.orden("red"); p.parar(); p.linea("Robot reset — x"); assert p.estado == "listo" and s[-1] == "/reset\n"   # Parar anula lo pendiente
-    p.orden("red"); p.orden("blue"); n = len(s); p.linea("Reset FAILED — x"); p.orden("red"); assert len(s) == n and p.estado == "error"
+    p.orden(["red"]); assert not s                                           # conectando: no se mueve
+    p.linea("Interactive rollout session — x"); p.orden(["red"]); assert "red cube" in s[-1] and s[-1].endswith("/start\n")
+    p.brazo(0, 0, 2, 0); p.brazo(80, 60, 12, 1); p.brazo(80, 60, 12, 3); p.brazo(0, 0, 2, 4); p.brazo(0, 0, 2, 5); assert len(s) == 1   # un solo color: no vuelve solo
+    p.orden(["blue"]); assert s[-1] == "/reset\n"                            # otro color en marcha: primero a reposo
+    p.orden(["green"]); assert len(s) == 2                                   # cambia de idea mientras vuelve: vale la última
+    p.linea("Robot reset — x"); assert "green cube" in s[-1]
+    p.orden(["red"]); p.parar(); p.linea("Robot reset — x"); assert p.estado == "listo" and s[-1] == "/reset\n"   # Parar anula lo pendiente
+    # secuencia: pasa al siguiente cuando ha dejado el cubo, sin límite de tiempo
+    def ciclo(*lecturas, t0=[100]):   # (hombro, codo, pinza) cada 0,1 s
+        for x in lecturas:
+            t0[0] += 0.1; p.brazo(*x, t0[0])
+    reposo, abre, agarra, vacia = (0, 0, 2), (90, 70, 28), (90, 70, 11), (90, 70, 1.5)
+    s.clear(); p.orden(["red", "blue", "green"]); assert "red cube" in s[-1] and p.pendiente == ["blue", "green"]
+    ciclo(*[reposo] * 3, *[(10, 8, 14)] * 15, *[abre] * 20); assert len(s) == 1      # pinza a medias cerca de reposo: aún no ha agarrado
+    ciclo(*[vacia] * 5, *[abre] * 10, *[agarra] * 5, *[abre] * 5); assert len(s) == 1   # falla y reintenta: ni medio segundo agarrado
+    ciclo(*[agarra] * 600, *[abre] * 5, (40, 30, 2), (40, 30, 2)); assert len(s) == 1    # 1 min con el cubo y suelta lejos: aún no ha vuelto
+    ciclo(*[(5, 3, 2)] * 4); assert s[-1] == "/reset\n"; p.linea("Robot reset — x"); assert "blue cube" in s[-1]
+    ciclo(*[reposo] * 3, *[agarra] * 12, *[(4, 2, 5)] * 4); p.linea("Robot reset — x"); assert "green cube" in s[-1] and not p.pendiente
+    ciclo(*[reposo] * 3, *[agarra] * 12, *[reposo] * 5); assert len(s) == 5 and p.estado == "marcha"   # el último: se queda como un solo color
+    p.parar(); p.linea("Robot reset — x")
+    p.orden(["red", "blue"]); p.parar(); ciclo(*[reposo] * 3, *[agarra] * 12, *[reposo] * 5); p.linea("Robot reset — x"); assert p.estado == "listo" and not p.pendiente
+    p.orden(["red"]); p.orden(["blue"]); n = len(s); p.linea("Reset FAILED — x"); p.orden(["red"]); assert len(s) == n and p.estado == "error"
     print("panel OK")
 
 
@@ -173,7 +216,8 @@ def main():
     signal.signal(signal.SIGINT, lambda *a: None)   # Ctrl+C le llega también a lerobot-rollout, que vuelve a reposo y cierra
     p = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     for t in p.stdout:
-        print(t, end="", flush=True)
+        if not t.startswith("ESTADO "):
+            print(t, end="", flush=True)
         H.panel.linea(t)
     r = p.wait()
     H.panel.estado = "error" if r or H.panel.estado == "error" else "cerrado"
@@ -181,5 +225,24 @@ def main():
     sys.exit(r)
 
 
+def rollout(args):
+    """lerobot-rollout, más una línea «ESTADO hombro codo pinza» cada 0,1 s: LeRobot 0.7.0 no dice cuándo ha dejado el cubo."""
+    from lerobot.robots.so_follower.so_follower import SOFollower
+    from lerobot.scripts.lerobot_rollout import main as lerobot_rollout
+    leer, ultima = SOFollower.get_observation, [0.0]
+
+    def get_observation(self):
+        o = leer(self)
+        if time.monotonic() - ultima[0] >= 0.1:
+            ultima[0] = time.monotonic()
+            print(f"ESTADO {o['shoulder_lift.pos']:.1f} {o['elbow_flex.pos']:.1f} {o['gripper.pos']:.1f}", flush=True)
+        return o
+
+    SOFollower.get_observation = get_observation
+    sys.argv = ["lerobot-rollout", *args]
+    lerobot_rollout()
+
+
 if __name__ == "__main__":
-    probar() if sys.argv[1:] == ["--probar"] else main()
+    a = sys.argv[1:]
+    probar() if a == ["--probar"] else rollout(a[1:]) if a[:1] == ["--rollout"] else main()

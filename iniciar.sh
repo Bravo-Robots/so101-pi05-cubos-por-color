@@ -70,7 +70,7 @@ PY
 
 camara() { echo "{type: opencv, index_or_path: $(readlink -f "$1"), width: 640, height: 480, fps: 30, fourcc: MJPG}"; }
 # sync: ejecuta 50 pasos, vuelve a mirar y calcula. El modo rtc sin RTC repetiría 1 s de movimiento en cada bloque. HF_HUB_OFFLINE: no necesita internet.
-HF_HUB_OFFLINE=1 exec lerobot-rollout --strategy.type=base --policy.path=modelo --policy.device=cuda \
+HF_HUB_OFFLINE=1 exec python panel.py --rollout --strategy.type=base --policy.path=modelo --policy.device=cuda \
   --inference.type=sync \
   --robot.type=so101_follower --robot.port="$BRAZO" --robot.id=seguidor --robot.calibration_dir=calibracion \
   --robot.cameras="{ pinza: $(camara "$PINZA"), arriba: $(camara "$ARRIBA") }" \
