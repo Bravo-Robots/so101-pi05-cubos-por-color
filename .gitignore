@@ -2,3 +2,4 @@ ajustes.env
 modelo/
 tokenizer/
 __pycache__/
+voz/

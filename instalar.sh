@@ -3,6 +3,7 @@
 #   bash instalar.sh lerobot     LeRobot 0.7.0, en un entorno propio llamado «cubos»
 #   bash instalar.sh modelo      el modelo pi0.5 entrenado (9,4 GB)
 #   bash instalar.sh tokenizer   el tokenizer de Google (pide una clave de Hugging Face)
+#   bash instalar.sh voz         órdenes por voz: Vosk y su modelo de español (50 MB), sin internet al usarlo
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 falta() { echo "✗ $*"; exit 1; }
 CONDA=~/miniforge3/etc/profile.d/conda.sh
@@ -32,5 +33,13 @@ tokenizer)
       falta "No ha funcionado. Comprueba que has aceptado la licencia de Google y que la clave es correcta, y vuelve a lanzar esto."
   fi
   echo "✓ Tokenizer listo." ;;
-*) falta "Di qué instalar: bash instalar.sh lerobot, modelo o tokenizer" ;;
+voz)
+  entorno
+  pip install -q vosk || falta "No se ha podido instalar Vosk."
+  if [ ! -d voz ]; then
+    rm -rf /tmp/voz && wget -qO /tmp/voz.zip https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip &&
+      python -m zipfile -e /tmp/voz.zip /tmp/voz && mv /tmp/voz/vosk-model-small-es-0.42 voz || falta "No se ha podido descargar el modelo de voz. ¿Hay internet?"
+  fi
+  echo "✓ Voz lista." ;;
+*) falta "Di qué instalar: bash instalar.sh lerobot, modelo, tokenizer o voz" ;;
 esac

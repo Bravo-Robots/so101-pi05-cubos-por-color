@@ -2,6 +2,7 @@
 Se abre con:  bash iniciar.sh     (http://127.0.0.1:8770, solo desde este equipo)
 Lanza lerobot-rollout --interactive=true (modelo y brazo siempre conectados) y le escribe las órdenes. Autoprueba: --probar
 Secuencias («rojo, azul y verde»): pasa al siguiente cubo cuando ve, por el brazo, que ha dejado el anterior.
+Voz: botón Hablar; Vosk la pasa a texto en este ordenador, sin internet (bash instalar.sh voz). Parar no va por voz.
 """
 import json, os, re, signal, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,12 +13,32 @@ COLORES = {"red": "rojo|roja|red", "blue": "azul|blue", "green": "verde|green", 
 # Fin de un cubo, sacado de las 100 demos (posiciones calibradas de hombro, codo y pinza; acierta en 94, las otras 6 se cortaron
 # antes de volver): se aleja de reposo, agarra (pinza entre 5 y 17) 1 s seguido y vuelve cerca de reposo con la pinza cerrada.
 LEJOS, CERCA, AGARRE, CERRADA = 20, 16, (5, 17), 8
+VOZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voz")
+# Vosk solo elige entre estas palabras: casi no se equivoca y si oye otra cosa no se inventa un color
+PALABRAS = sorted({w for p in COLORES.values() for w in p.split("|") if w not in COLORES} | {"y", "luego", "después", "primero", "el", "la", "cubo", "coge", "[unk]"})
 
 
 def colores_de(texto):
     """Los colores que nombra el texto, en el orden en que salen. El modelo recibe siempre la frase con la que entrenó."""
     t = texto.lower()
     return [k for _, k in sorted((m.start(), k) for k, p in COLORES.items() for m in re.finditer(rf"\b({p})\b", t))]
+
+
+def cargar_voz():
+    """El modelo de Vosk, o None si falta (el panel funciona igual, sin voz)."""
+    try:
+        import vosk
+        vosk.SetLogLevel(-1)
+        return vosk.Model(VOZ) if os.path.isdir(VOZ) else None
+    except ImportError:
+        return None
+
+
+def texto_de_voz(modelo, pcm, frecuencia):
+    import vosk
+    r = vosk.KaldiRecognizer(modelo, frecuencia, json.dumps(PALABRAS, ensure_ascii=False))
+    r.AcceptWaveform(pcm)
+    return json.loads(r.FinalResult())["text"].replace("[unk]", "").strip()
 
 
 def conexiones():
@@ -110,23 +131,33 @@ button{font:inherit;font-weight:700;border:4px solid transparent;border-radius:1
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #red{background:#c9343a}#blue{background:#2f62d9}#green{background:#217a50}#yellow{background:#f5c124;color:#1a1400}
 form,.f{display:flex;gap:10px;margin-top:12px}input{flex:1;min-width:0;font:inherit;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
-#parar{flex:1;background:#e6e8ec;color:#0f1115;font-size:22px}
+#voz{background:#3a3f4b}#voz[aria-pressed=true]{background:#c9343a}#parar{flex:1;background:#e6e8ec;color:#0f1115;font-size:22px}
 </style><div id="estado" role="status"></div><div id="con"></div>
 <div class="c"><button id="red">Rojo</button><button id="blue">Azul</button><button id="green">Verde</button><button id="yellow">Amarillo</button></div>
-<form id="f"><input id="t" aria-label="Orden escrita" placeholder="O escríbelo: azul, o rojo, azul y verde" autocomplete="off"><button>Enviar</button></form>
+<form id="f"><button type="button" id="voz" aria-pressed="false">🎤 Hablar</button><input id="t" aria-label="Orden escrita" placeholder="O escríbelo: azul, o rojo, azul y verde" autocomplete="off"><button>Enviar</button></form>
 <div class="f"><button id="parar">Parar y volver a reposo</button><button id="cerrar">Cerrar</button></div>
 <script>
 const $=i=>document.getElementById(i),N={red:"rojo",blue:"azul",green:"verde",yellow:"amarillo"};let aviso="",hasta=0,ult={};
 const E={esperando:["Falta conectar algo","Enchufa lo que sale en rojo y sigo solo"],conectando:["Conectando…","Cargando el modelo. Tarda un minuto o dos"],listo:["Listo","Elige un color o escríbelo"],volviendo:["Volviendo a reposo",""],
  error:["Se ha parado por un error","Aparta las manos, pulsa Cerrar (el brazo puede caer) y vuelve a lanzar iniciar.sh"],cerrado:["Cerrado","Ya puedes cerrar esta ventana"]};
-async function post(r,d={}){const x=await(await fetch(r,{method:"POST",body:JSON.stringify(d)})).json();aviso=x.error||"";hasta=Date.now()+4000;ver()}
+async function post(r,d={}){const x=await(await fetch(r,{method:"POST",body:d instanceof Blob?d:JSON.stringify(d)})).json();aviso=x.error||(x.oido?"He oído: «"+x.oido+"»":"");hasta=Date.now()+4000;ver()}
+let oye=null;  // graba hasta 1 s de silencio después de hablar (máx. 8 s) y manda el audio en PCM de 16 bits
+async function hablar(){if(oye)return oye();let m;try{m=await navigator.mediaDevices.getUserMedia({audio:true})}catch{aviso="No hay micrófono o no se ha dado permiso";hasta=Date.now()+4000;return ver()}
+ const ac=new AudioContext(),n=ac.createScriptProcessor(4096,1,1),trozos=[],t0=Date.now();let habla=0,ult=0;
+ oye=()=>{n.disconnect();m.getTracks().forEach(t=>t.stop());ac.close();oye=null;$("voz").textContent="🎤 Hablar";$("voz").setAttribute("aria-pressed","false");
+  if(!habla)return;const pcm=new Int16Array(trozos.reduce((a,b)=>a+b.length,0));let i=0;for(const b of trozos)for(const v of b)pcm[i++]=Math.max(-1,Math.min(1,v))*32767;
+  post("/voz?hz="+ac.sampleRate,new Blob([pcm.buffer]))};
+ n.onaudioprocess=e=>{const b=e.inputBuffer.getChannelData(0).slice(),now=Date.now();trozos.push(b);if(Math.sqrt(b.reduce((a,v)=>a+v*v,0)/b.length)>.02){habla=1;ult=now}
+  if((habla&&now-ult>1000)||now-t0>8000||(!habla&&now-t0>5000))oye()};
+ ac.createMediaStreamSource(m).connect(n);n.connect(ac.destination);$("voz").textContent="● Escuchando…";$("voz").setAttribute("aria-pressed","true")}
+$("voz").onclick=hablar;
 async function ver(){let s;try{s=await(await fetch("/estado")).json()}catch{s=ult.estado=="error"?ult:{estado:"cerrado"}}ult=s;
  let [a,b]=s.estado=="marcha"?["Voy a por el "+N[s.color],"Cuando lo deje, elige otro color o pulsa Parar"]:E[s.estado];
  if(s.estado=="error"&&s.motivo)b=s.motivo;if(s.pendiente?.length)b="Después: "+s.pendiente.map(c=>N[c]).join(", ");if(Date.now()<hasta&&aviso)b=aviso;
  $("estado").replaceChildren(a,Object.assign(document.createElement("small"),{textContent:b}));
  if(s.conexiones)$("con").replaceChildren(...Object.entries(s.conexiones).map(([n,v])=>Object.assign(document.createElement("span"),{className:v?"si":"no",textContent:(v?"✓ ":"✗ ")+n+(v?"":": sin conexión")})));
  const ok=["listo","marcha","volviendo"].includes(s.estado);
- for(const c in N){$(c).disabled=!ok;$(c).classList.toggle("on",(s.pendiente?.[0]||s.color)==c)}
+ $("voz").disabled=!ok&&!oye;for(const c in N){$(c).disabled=!ok;$(c).classList.toggle("on",(s.pendiente?.[0]||s.color)==c)}
  $("parar").disabled=!ok||s.estado=="listo"}
 for(const c in N)$(c).onclick=()=>post("/orden",{texto:c});
 $("f").onsubmit=e=>{e.preventDefault();post("/orden",{texto:$("t").value});$("t").value=""};
@@ -135,7 +166,7 @@ $("parar").onclick=()=>post("/parar");$("cerrar").onclick=()=>post("/cerrar");se
 
 
 class H(BaseHTTPRequestHandler):
-    panel = None
+    panel = voz = None
 
     def log_message(self, *a):
         pass
@@ -153,7 +184,19 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get("Origin") != URL:   # otras webs abiertas en el navegador no pueden mover el brazo
             return self.responder(403, "{}")
-        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        n = int(self.headers.get("Content-Length", 0))
+        if n > 4_000_000:   # 8 s de audio a 48 kHz son 0,8 MB
+            return self.responder(413, "{}")
+        cuerpo = self.rfile.read(n)
+        if self.path.startswith("/voz?hz="):
+            if not self.voz:
+                return self.responder(400, json.dumps({"error": "Falta la voz. Para tenerla: bash instalar.sh voz"}))
+            oido = texto_de_voz(self.voz, cuerpo, int(self.path.split("=", 1)[1]))
+            if not colores_de(oido):
+                return self.responder(400, json.dumps({"error": f"No te he entendido{f' («{oido}»)' if oido else ''}. Di uno o varios colores"}))
+            self.panel.orden(colores_de(oido))
+            return self.responder(200, json.dumps({"oido": oido}))
+        d = json.loads(cuerpo or b"{}")
         if self.path == "/orden":
             c = colores_de(str(d.get("texto", "")))
             if not c:
@@ -193,7 +236,11 @@ def probar():
     p.parar(); p.linea("Robot reset — x")
     p.orden(["red", "blue"]); p.parar(); ciclo(*[reposo] * 3, *[agarra] * 12, *[reposo] * 5); p.linea("Robot reset — x"); assert p.estado == "listo" and not p.pendiente
     p.orden(["red"]); p.orden(["blue"]); n = len(s); p.linea("Reset FAILED — x"); p.orden(["red"]); assert len(s) == n and p.estado == "error"
-    print("panel OK")
+    assert all(w in PALABRAS for p in COLORES.values() for w in p.split("|") if w not in COLORES)   # Vosk puede decir cada color
+    modelo = cargar_voz()
+    if modelo:   # con la voz instalada: un segundo de silencio no es ningún color
+        assert colores_de(texto_de_voz(modelo, bytes(32000), 16000)) == []
+    print("panel OK" + ("" if modelo else " (sin voz instalada: no se ha probado Vosk)"))
 
 
 def main():
@@ -206,7 +253,7 @@ def main():
         except (AttributeError, BrokenPipeError, ValueError):   # aún no ha arrancado o ya se estaba cerrando
             pass
 
-    H.panel = Panel(escribir)
+    H.panel, H.voz = Panel(escribir), cargar_voz()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     webbrowser.open(URL)
     while not all(conexiones().values()):

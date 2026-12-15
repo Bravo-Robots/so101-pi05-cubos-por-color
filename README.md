@@ -68,7 +68,8 @@ Deja la terminal abierta mientras uses el robot.
 
 ### 4. Pedir colores
 
-- Pulsa un botón o escríbelo: «coge el cubo azul».
+- Pulsa un botón, escríbelo («coge el cubo azul») o dilo: pulsa **🎤 Hablar**, di el color y calla. Al segundo de silencio lo manda y debajo sale lo que ha oído. La primera vez, el navegador pide permiso para el micrófono. La voz se entiende en este ordenador, sin internet, y hay que instalarla antes ([paso 7](#instalar)).
+- **Parar no va por voz:** si no te entiende o tarda, el brazo seguiría. Para eso está el botón.
 - **Varios seguidos:** escribe «rojo, azul y verde» y los hace en ese orden. No hay tiempo límite: si falla, puede reintentar. Cuando ve por el brazo que ha dejado un cubo y ha vuelto, pasa por reposo y va a por el siguiente. Con el último hace como con un solo color. **Parar** anula lo que quedaba, y una orden nueva sustituye a la secuencia.
 - Si con un cubo ya dejado se queda quieto y no pasa al siguiente, no ha visto el final: pulsa **Parar** y pide los que faltan.
 - El panel no avisa al terminar: lo ves tú, cuando el cubo está en su recuadro y el brazo se ha retirado. Entonces pide otro color o pulsa **Parar y volver a reposo**.
@@ -158,9 +159,14 @@ cd ~/so101-pi05-cubos-por-color && bash instalar.sh tokenizer
 ```
 > **¿Ya lo tienes en otro ordenador?** Copia su carpeta `tokenizer` dentro de `so101-pi05-cubos-por-color` y sáltate este paso.
 
+**7. Órdenes por voz (opcional).** Instala Vosk, que entiende la voz sin internet, y su modelo de español (50 MB):
+```
+cd ~/so101-pi05-cubos-por-color && bash instalar.sh voz
+```
+
 Cada línea acaba con un **✓** si ha ido bien. Si algo se corta, vuelve a lanzar esa misma línea. Las grabaciones con las que se entrenó no hacen falta para usar el robot.
 
-Con los tres ✓, sigue en [Usar](#usar).
+Con los tres primeros ✓, sigue en [Usar](#usar). La voz es opcional: sin ella, el botón Hablar te dice cómo instalarla.
 
 ## Calibración
 
@@ -183,7 +189,7 @@ Aun así, el modelo aprendió con el brazo original y puede fallar más.
 
 | Archivo | Qué hace |
 |---|---|
-| `instalar.sh` | Instala LeRobot, el modelo y el tokenizer, cada uno con su línea. Solo la primera vez |
+| `instalar.sh` | Instala LeRobot, el modelo, el tokenizer y la voz, cada uno con su línea. Solo la primera vez |
 | `iniciar.sh` | Comprueba las conexiones, carga el modelo y abre el panel |
 | `panel.py` | El panel con los botones de colores |
 | `calibracion/` | La calibración del brazo |
@@ -195,4 +201,4 @@ Aun así, el modelo aprendió con el brazo original y puede fallar más.
 - [El modelo](https://huggingface.co/Panchesco4/pi05_so101_colores) y [las 100 demostraciones](https://huggingface.co/datasets/Panchesco4/so101_colores), en Hugging Face.
 
 ## Licencias
-El modelo deriva de pi0.5 (Physical Intelligence) y de Gemma: se usa bajo los [términos de Gemma](https://ai.google.dev/gemma/terms). LeRobot es de Hugging Face (Apache 2.0).
+El modelo deriva de pi0.5 (Physical Intelligence) y de Gemma: se usa bajo los [términos de Gemma](https://ai.google.dev/gemma/terms). LeRobot es de Hugging Face (Apache 2.0). Vosk y su modelo de español son de Alpha Cephei (Apache 2.0).
